@@ -1,0 +1,19 @@
+
+{% block title %}Admin{% endblock %}
+
+
+{% block content %}
+
+    {% if is_admin %}
+
+        <p> Congrats! You are an admin <p/>
+
+    {% else %}
+        <p>You are not an admin</p>
+    {% endif %}
+
+    <p><a href="/">Back to frontpage</a></p>
+
+
+
+{% endblock %}
