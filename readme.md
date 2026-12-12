@@ -31,7 +31,7 @@ This command makes the database exist inside a container and it gives it a name,
 
    This second command puts the necessary tables to the database from schema.sql.
 
-     docker exec -i inventory-dev-postgres psql -U db-username db-name < schema.sql
+     docker exec -i inventory-dev-postgres psql -U db-username db-name < postgres/schema.sql
 
 Now you must create .env file for the enviromental variables.
 Copy this into the file:
