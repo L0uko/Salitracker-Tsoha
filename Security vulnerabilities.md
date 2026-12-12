@@ -1,18 +1,16 @@
-# Security Vulnerability Report
+# Security Vulnerability 
 
 LINK: https://github.com/L0uko/Salitracker-Tsoha
 
 Installation instructions: follow
 [readme.md](https://github.com/L0uko/Salitracker-Tsoha/blob/add_gitignore/readme.md) to initialize
-PostgreSQL and start the application. Install the pinned Python dependencies
-with `pip install -r requirements.txt`. Reproduce the findings only in a local
-development environment.
+PostgreSQL and start the application by first running `source/bin/activate` and then install the dependencies with `python -m pip install -r requirements.txt`. Then just run `flask run`
 
 ## FLAW 1:
 
 ### A9:2017-Using Components with Known Vulnerabilities
 
-The [requirements.txt line 11](https://github.com/L0uko/Salitracker-Tsoha/blob/add_gitignore/requirements.txt#L11)
+https://github.com/L0uko/Salitracker-Tsoha/blob/c22b704fec103eb4fb6dff3d935692c9c92665d9/requirements.txt#L11
 
 By using an outdated version of Werkzeug python library, it is vulnerable to a vulnerability "Werkzeug debugger vulnerable to remote execution when interacting with attacker controlled domain"
 https://github.com/pallets/werkzeug/security/advisories/GHSA-2g68-c3qc-8985
@@ -31,90 +29,61 @@ Then run inside the venv `python -m pip install -r requirements.txt`
 ## FLAW 2:
 
 ### A3:2017-Sensitive Data Exposure
+https://github.com/L0uko/Salitracker-Tsoha/blob/c22b704fec103eb4fb6dff3d935692c9c92665d9/users.py#L18
+https://github.com/L0uko/Salitracker-Tsoha/blob/c22b704fec103eb4fb6dff3d935692c9c92665d9/users.py#L40
 
-During registration,
-[users.py line 18](https://github.com/L0uko/Salitracker-Tsoha/blob/add_gitignore/users.py#L18)
-assigns the submitted password directly to `hash_value`, and
-[line 22](https://github.com/L0uko/Salitracker-Tsoha/blob/add_gitignore/users.py#L22)
-inserts it into the database. During login, the submitted password is compared
-directly with the stored value at
-[users.py line 40](https://github.com/L0uko/Salitracker-Tsoha/blob/add_gitignore/users.py#L40).
-Consequently, a person
-who can read a database backup or database table can read account passwords
-without cracking or reversing a hash. The current
-[schema.sql line 38](https://github.com/L0uko/Salitracker-Tsoha/blob/add_gitignore/postgres/schema.sql#L38)
-also contains a seeded account with an inline password, putting credential
-material in the source tree.
+Not hashing passwords when registering users creates a vulnerability for sensitive data exposure.
 
-Exposure can occur through a database compromise, an accidental backup leak,
-or repository access. Users may reuse passwords across services, extending the
-impact beyond this application. Localhost deployment does not protect a
-password after it has been stored or committed.
+From an external perpective, if a database containing passwords stored in plaintext would be breached, for example by some other methods like SQL injections, network intrusions or perhaps by hosting service provider's mistake. The attacker would have immediate access to user's passwords in a plaintext format. Allowing attackers immediate access to passwords and credentials.
 
-The code already imports Werkzeug's `generate_password_hash` and
-`check_password_hash`. The proposed secure calls are present but commented out
-at [users.py lines 19 and 39](https://github.com/L0uko/Salitracker-Tsoha/blob/add_gitignore/users.py#L19).
-Hash passwords before inserting them and verify with `check_password_hash`
-during login. Existing plaintext
-accounts need a controlled migration or password reset; simply switching the
-comparison will prevent their old values from authenticating. Remove the
-inline seeded password, rotate it if it has been used, and keep real
-credentials out of version control.
+And the risk exists also from within organizations. Database administrators, software developers, and other internal empyloyees having access to database. Could potentially view, copy or misuse the passwords in a plaintext form, instead of seeing hashed values.
+
+If plaintext passwords were to have been stolen from database, there would essentially be no time in between for the attack to have happened and the passwords to have been in use my threat actors. As the attackers have no need to decrypt them.
+
+With some users reusing passwords between different services such as emails and social media platforms. This issue becomes more magnified in the context of a user, when the attacker can with a single plaintext password gain access to other important services too.
+
+For example with the default hashing by Werkzeug library is by scrypt hashing. This prolongs cracking of individual passwords, even with relatively easy passwords, cracking it would take months to crack a single password.
+
+Appropriate fix would be to hash user passwords with Werkzeug library.
+Uncomment the linked line and comment the one below it to fix: 
+https://github.com/L0uko/Salitracker-Tsoha/blob/c22b704fec103eb4fb6dff3d935692c9c92665d9/users.py#L39
+Also uncomment this line and comment the one above it:
+https://github.com/L0uko/Salitracker-Tsoha/blob/c22b704fec103eb4fb6dff3d935692c9c92665d9/users.py#L19
 
 ## FLAW 3:
 
 ### A2:2017-Broken Authentication
+https://github.com/L0uko/Salitracker-Tsoha/blob/c22b704fec103eb4fb6dff3d935692c9c92665d9/users.py#L15
+Not checking registering users passwords against a list of most commonly used ie. unsafe passwords, it is vulnerable for malicious actors to brute force user's accounts by guessing passwords that are commonly used, like qwerty or 12345678.
 
-The project has a common-password list in
-[unsecure_passwords.py](https://github.com/L0uko/Salitracker-Tsoha/blob/add_gitignore/unsecure_passwords.py#L1),
-and `users.py` imports its
-check function. However, the registration check is commented out at
-[users.py line 15](https://github.com/L0uko/Salitracker-Tsoha/blob/add_gitignore/users.py#L15).
-Signup only rejects empty passwords; it
-does not reject passwords that are widely used or easy to guess. This makes
-accounts more vulnerable to guessing and credential-stuffing attempts,
-particularly when a user reuses a password from another service.
+A robust authentication design must take in mind the occasional carelessness of internet users, who use easily guessed passwords or recycle passwords from service to service.
 
-This control would not by itself stop every attack. A strong password may
-still be guessed after enough attempts, and a common-password list can become
-stale. The app also needs protections against repeated login attempts.
-
-Enable the existing check before saving a new account and show a useful
-validation message when the password is rejected. Maintain the list or use a
-reputable breached-password screening service. Add server-side rate limiting
-to login attempts, and monitor repeated failures. Do not log submitted
-passwords when adding these controls.
+Appropriate fix would be to check registering password against most commonly used passwords.
+Uncomment this line and one below to fix:
+https://github.com/L0uko/Salitracker-Tsoha/blob/c22b704fec103eb4fb6dff3d935692c9c92665d9/users.py#L15
 
 ## FLAW 4:
 
 ### A6:2017-Security Misconfiguration
+https://github.com/L0uko/Salitracker-Tsoha/blob/c22b704fec103eb4fb6dff3d935692c9c92665d9/db.py#L7
 
-The Flask session signing key is hard-coded in
-[db.py line 7](https://github.com/L0uko/Salitracker-Tsoha/blob/add_gitignore/db.py#L7);
-the environment-based alternative is commented out at
-[db.py line 5](https://github.com/L0uko/Salitracker-Tsoha/blob/add_gitignore/db.py#L5).
-Anyone who can read the repository can learn the
-key. Flask uses this secret to sign its client-side session cookie, so a known
-key makes it possible to forge session data. This matters because routes such
-as `/profile` trust the session's `user_id` when selecting which user's
-exercise data to show. The risk depends on the application being reachable
-and the attacker being able to submit a forged cookie, but the committed key
-removes the intended integrity protection.
+Putting the secret key in a version-controlled file is a serious security misconfiguration, especially for a production project. Anyone with access to the repository can obtain it. Flask uses this key to sign session cookies so it can detect tampering; the cookie is signed, not encrypted. If an attacker knows the key, they can create modified session data with a signature Flask accepts.
 
-Load a strong, unique secret from a deployment secret store or protected
-environment variable instead of source code. Fail startup if it is missing,
-and rotate the current key because it has been exposed in the repository.
-Rotating it invalidates existing sessions, which is preferable to continuing
-to trust cookies signed with a known key. Do not replace it with a fixed
-default or a value checked into Compose or another configuration file.
+In this context, session data includes a user_id, and the profile route uses that value to retrieve information related to the profile. If the app is reachable and an attacker can identify another valid user ID, a forged session could potentially expose that user’s profile. The key alone does not grant direct database or operating-system access.
+
+To fix this, comment this line and uncomment line 5 
+https://github.com/L0uko/Salitracker-Tsoha/blob/c22b704fec103eb4fb6dff3d935692c9c92665d9/db.py#L7
+
 
 ## FLAW 5:
 
 ### A5:2017-Broken Access Control
+https://github.com/L0uko/Salitracker-Tsoha/blob/c22b704fec103eb4fb6dff3d935692c9c92665d9/routes.py#L80
 
-By checking admin priveledges from url parameter if link is `/admin?is_admin=true`, this creates a vulnerability for Broken Access Control. As some malicous party could compromise and see all the notes of all users. This is a significant flaw, as it relies on client-controlled input, which can be manipulated by an attacker to bypass access restrictions. Relying on client-side data for access control decisions violates the principle of secure server-side validation.
+By checking admin priveledges from url parameter if link is `/admin?is_admin=true`, this creates a vulnerability for Broken Access Control. As some malicous party could compromise and become an admin. Allthough in this contex the admin doesn't do that much but it is beyond the scope of this course.
+This is a significant flaw, as it relies on client-controlled input, which can be manipulated by an attacker to bypass access restrictions. Relying on client-side data for access control decisions violates the principle of secure server-side validation.
 
 The security failure lies in trusting the user-side-input for determining user priviledges, which is totally unsecure.
 
-Appropriate fix would be to check if user has priveledges based on data from the database.  
-Uncomment the fix:
+To fix this, uncomment this line and comment the one above it:
+https://github.com/L0uko/Salitracker-Tsoha/blob/c22b704fec103eb4fb6dff3d935692c9c92665d9/routes.py#L80
