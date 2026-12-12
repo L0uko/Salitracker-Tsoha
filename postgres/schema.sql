@@ -1,7 +1,8 @@
 CREATE TABLE users (
 id SERIAL PRIMARY KEY, 
 username VARCHAR(50) UNIQUE, 
-password TEXT
+password TEXT,
+admin BOOLEAN
 );
 
 CREATE TABLE cardio (
@@ -33,6 +34,9 @@ CREATE TABLE quotes (
     id SERIAL PRIMARY KEY,
     quotes TEXT
 );
+
+INSERT INTO users (username, password, admin) VALUES ('touko','sanasala',TRUE);
+
 INSERT INTO quotes (quotes) VALUES ('Yeah Buddyy! -Ronnie Coleman');
 INSERT INTO quotes (quotes) VALUES ('Lightweight! -Ronnie Coleman');
 INSERT INTO quotes (quotes) VALUES ('Discipline is doing what you hate to do, but nonetheless doing it like you love it -Mike Tyson');

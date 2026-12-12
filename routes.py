@@ -1,9 +1,8 @@
-from flask import redirect, render_template, request, session
+from flask import abort, redirect, render_template, request, session
 from app import app
 from db import db
 import users
 import secrets 
-
 
 @app.route("/")
 def index():
@@ -29,8 +28,7 @@ def signin():
 
 @app.route("/logout")
 def logout():
-    del session["username"]
-    del session["user_id"]
+    session.clear()
     return redirect("/")
 
 @app.route("/form/cardio")
@@ -75,6 +73,17 @@ def profile():
     allexercises , allcardio = tuple
     return render_template("profile.html", allexercises=allexercises, allcardio=allcardio, max_list=max_list)
 
+@app.route("/admin")
+def admin():
+    user_id = session.get("user_id")
+    #A5
+    is_admin = request.args.get("is_admin") 
+    #is_admin = session.get("admin")
+    return render_template(
+        "admin.html",
+        is_admin=is_admin,
+    )
+
 @app.route("/add_quote")
 def add_quote():
     return render_template("add_quote.html")
@@ -86,3 +95,4 @@ def insert_quote():
         return render_template("profile.html", success = True)
     else:
         return render_template("profile.html", fail =True)
+        

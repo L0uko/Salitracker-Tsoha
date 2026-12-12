@@ -3,6 +3,7 @@ from flask import redirect, render_template, request, session
 from sqlalchemy import text
 from werkzeug.security import check_password_hash, generate_password_hash
 from random import randint
+from unsecure_passwords import check_if_password_is_unsecure
 def register():
     username = request.form["username"]
     password = request.form["password"]
@@ -10,7 +11,13 @@ def register():
         return 2
     if len(password) < 1:
         return 3
-    hash_value = generate_password_hash(password)
+    #A2
+    #if check_if_password_is_unsecure(password):
+    #    return 3
+
+    hash_value = password #A3
+    #hash_value = generate_password_hash(password)
+
     try:
         sql = text("INSERT INTO users (username, password) VALUES (:username, :password)")
         db.session.execute(sql, {"username":username, "password":hash_value})
@@ -28,10 +35,12 @@ def login():
     if not user:
         return "not_user"
     else:
-        hash_value = user.password
-        if check_password_hash(hash_value, password):
+        hash_value = user.password #A3
+        #if check_password_hash(hash_value, password):
+        if hash_value == password:
             session["username"] = username
             session["user_id"]  = find_user_id(username)
+            session["admin"] = find_user_admin(username)
             return True
         else:
             return False
@@ -40,6 +49,14 @@ def find_user_id(username):
         sql    = text('''SELECT id FROM users WHERE username = :username''')
         user_id= db.session.execute(sql, {"username":username}).fetchone()
         return user_id[0]
+    except:
+        return
+def find_user_admin(username):
+    try:
+        sql    = text('''SELECT admin FROM users WHERE username = :username''')
+        user_admin= db.session.execute(sql, {"username":username}).fetchone()
+        print(user_admin)
+        return user_admin[0]
     except:
         return
 def show_exercises(user_id):
